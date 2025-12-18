@@ -11,8 +11,30 @@ jest.mock("../../../lib/data_loader", () => ({
   loadJSON: jest.fn(),
 }));
 
+// Mock fetch for world map data
+global.fetch = jest.fn(() =>
+  Promise.resolve({
+    ok: true,
+    json: () =>
+      Promise.resolve({
+        type: "Topology",
+        objects: {
+          countries: {
+            type: "GeometryCollection",
+            geometries: [],
+          },
+        },
+        arcs: [],
+      }),
+  }),
+);
+
 describe("TopCountries", () => {
   let component;
+
+  beforeEach(() => {
+    fetch.mockClear();
+  });
 
   describe("when data is not loaded", () => {
     beforeEach(async () => {
@@ -48,15 +70,17 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        // Wait for component to render with the map
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
       it("renders a component with data loaded", async () => {
         expect(component.asFragment()).toMatchSnapshot();
+      });
+
+      it("renders the Countries title", () => {
+        expect(screen.getByText("Countries")).toBeInTheDocument();
       });
     });
 
@@ -73,10 +97,7 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
@@ -98,10 +119,7 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
@@ -123,10 +141,7 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 

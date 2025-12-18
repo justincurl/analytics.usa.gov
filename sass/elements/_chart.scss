@@ -133,3 +133,54 @@
     }
   }
 }
+
+// World Map Choropleth Styles
+.world-map-container {
+  position: relative;
+  width: 100%;
+}
+
+.world-map-svg-container {
+  width: 100%;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.world-map-svg {
+  .country-path {
+    cursor: pointer;
+    transition: fill 0.2s ease;
+
+    &:hover {
+      filter: brightness(0.9);
+    }
+  }
+}
+
+.world-map-tooltip {
+  position: absolute;
+  visibility: hidden;
+  background-color: rgba(0, 0, 0, 0.85);
+  color: colors.$white;
+  padding: units(1) units(1.5);
+  border-radius: units(0.5);
+  font-size: units(1.5);
+  pointer-events: none;
+  z-index: 1000;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.world-map-loading,
+.world-map-error {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: colors.$light-gray;
+  border-radius: units(0.5);
+}

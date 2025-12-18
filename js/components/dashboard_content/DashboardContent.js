@@ -191,15 +191,7 @@ function DashboardContent({ dataURL, dataPrefix, agency }) {
                   className="bg-light-gray padding-2"
                 >
                   <CardGroup className="grid-row tablet:grid-gap-2 card:padding-x-1 tablet:padding-x-0">
-                    <Card className="card:grid-col-12 tablet:grid-col-6 desktop:grid-col-4 card:padding-bottom-2 desktop:padding-bottom-0">
-                      <CardContent className="padding-105 margin-0 border-0 height-auto">
-                        <TopCities
-                          dataHrefBase={dataHrefBase}
-                          refreshSeconds={Config.realtimeDataRefreshSeconds}
-                        />
-                      </CardContent>
-                    </Card>
-                    <Card className="card:grid-col-12 tablet:grid-col-6 desktop:grid-col-4 card:padding-bottom-2 desktop:padding-bottom-0">
+                    <Card className="card:grid-col-12 card:padding-bottom-2">
                       <CardContent className="padding-105 margin-0 border-0 height-auto">
                         <TopCountries
                           dataHrefBase={dataHrefBase}
@@ -207,7 +199,15 @@ function DashboardContent({ dataURL, dataPrefix, agency }) {
                         />
                       </CardContent>
                     </Card>
-                    <Card className="card:grid-col-12 tablet:grid-col-6 desktop:grid-col-4">
+                    <Card className="card:grid-col-12 tablet:grid-col-6 card:padding-bottom-2 tablet:padding-bottom-0">
+                      <CardContent className="padding-105 margin-0 border-0 height-auto">
+                        <TopCities
+                          dataHrefBase={dataHrefBase}
+                          refreshSeconds={Config.realtimeDataRefreshSeconds}
+                        />
+                      </CardContent>
+                    </Card>
+                    <Card className="card:grid-col-12 tablet:grid-col-6">
                       <CardContent className="padding-105 margin-0 border-0 height-auto">
                         <TopLanguages dataHrefBase={dataHrefBase} />
                       </CardContent>

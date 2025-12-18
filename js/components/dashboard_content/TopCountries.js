@@ -1,19 +1,15 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import d3 from "d3";
 
-import ChartBuilder from "../../lib/chart_helpers/chart_builder";
 import DataLoader from "../../lib/data_loader";
-import nestCharts from "../../lib/chart_helpers/nest_charts";
-import transformers from "../../lib/chart_helpers/transformers";
-import { isPartOfUnitedStates } from "../../lib/territories";
 import Tooltip from "../tooltip/Tooltip";
 import FilterSelect from "../select/FilterSelect";
+import WorldMapVisualization from "../data_visualization/WorldMapVisualization";
 
 /**
  * Retrieves the realtime top countries report from the passed data URL and
- * creates a visualization for the count of users visiting sites for the current
- * agency from each country.
+ * creates a choropleth world map visualization showing the count of users
+ * visiting sites for the current agency from each country.
  *
  * @param {object} props the properties for the component
  * @param {string} props.dataHrefBase the URL of the base location of the data
@@ -37,14 +33,12 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
   const [currentFilter, setCurrentFilter] = useState(reportFilters[0]);
   const [refreshInterval, setRefreshInterval] = useState(null);
   const [isRealtime, setIsRealtime] = useState(true);
-  const countriesRef = useRef(null);
-  const usTerritoriesRef = useRef(null);
-  const internationalVisitsRef = useRef(null);
+  const [countryData, setCountryData] = useState([]);
 
   useEffect(() => {
     const initChart = async () => {
       if (currentFilter) {
-        await loadDataAndBuildCharts();
+        await loadData();
 
         if (refreshInterval) {
           clearInterval(refreshInterval);
@@ -54,16 +48,23 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
           // Refresh data every interval.
           setRefreshInterval(
             setInterval(() => {
-              loadDataAndBuildCharts();
+              loadData();
             }, refreshSeconds * 1000),
           );
         }
       }
     };
     initChart().catch(console.error);
+
+    // Cleanup interval on unmount
+    return () => {
+      if (refreshInterval) {
+        clearInterval(refreshInterval);
+      }
+    };
   }, [currentFilter, isRealtime]);
 
-  async function loadDataAndBuildCharts() {
+  async function loadData() {
     let data;
 
     try {
@@ -73,122 +74,8 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
     } catch (e) {
       data = { data: [], totals: {} };
     }
-    await buildCountriesChartForData(data);
-    await buildUSChartForData(data);
-    await buildInternationalChartForData(data);
 
-    // nest the US and territories chart inside the "US"
-    // chart once they're both rendered
-    await d3
-      .select(countriesRef.current)
-      .call(
-        nestCharts,
-        "United States &amp; Territories",
-        d3.select(usTerritoriesRef.current),
-      );
-
-    // nest the international countries chart inside the "International"
-    // chart once they're both rendered
-    await d3
-      .select(countriesRef.current)
-      .call(
-        nestCharts,
-        "International",
-        d3.select(internationalVisitsRef.current),
-      );
-  }
-
-  async function buildCountriesChartForData(data) {
-    if (!data) return;
-
-    // Create countries chart
-    const chartBuilder = new ChartBuilder();
-    await chartBuilder.buildBarChart(countriesRef.current, data, (d) => {
-      const usersKey =
-        d.data[0] && d.data[0]["activeUsers"] !== undefined
-          ? "activeUsers"
-          : "totalUsers";
-      let totalVisits = 0;
-      let USVisits = 0;
-      // Sort items by users descending.
-      d.data.sort((a, b) => {
-        return b[usersKey] - a[usersKey];
-      });
-      d.data.forEach((c) => {
-        totalVisits += parseInt(c[usersKey], 10);
-        if (!c.country) {
-          c.country = "Unknown";
-        }
-        if (isPartOfUnitedStates(c.country)) {
-          USVisits += parseInt(c[usersKey], 10);
-        }
-      });
-      const international = totalVisits - USVisits;
-      const data = {};
-      if (USVisits) {
-        data["United States &amp; Territories"] = USVisits;
-      }
-      if (international) {
-        data["International"] = international;
-      }
-      return transformers.findProportionsOfMetricFromValue(
-        transformers.listify(data),
-      );
-    });
-  }
-
-  async function buildUSChartForData(data) {
-    if (!data) return;
-
-    // Create us and territories breakdown chart
-    const chartBuilder = new ChartBuilder();
-    await chartBuilder.buildBarChartWithLabel(
-      usTerritoriesRef.current,
-      data,
-      (d) => {
-        const usersKey =
-          d.data[0] && d.data[0]["activeUsers"] !== undefined
-            ? "activeUsers"
-            : "totalUsers";
-        let values = transformers.findProportionsOfMetric(d.data, (list) =>
-          list.map((x) => x[usersKey]),
-        );
-        values = values.filter((c) => isPartOfUnitedStates(c.country));
-        return transformers.consolidateValuesAfterListLength({
-          values,
-          maxItems: 3,
-          labelKey: "country",
-        });
-      },
-      "country",
-    );
-  }
-
-  async function buildInternationalChartForData(data) {
-    if (!data) return;
-
-    // Create international breakdown chart
-    const chartBuilder = new ChartBuilder();
-    await chartBuilder.buildBarChartWithLabel(
-      internationalVisitsRef.current,
-      data,
-      (d) => {
-        const usersKey =
-          d.data[0] && d.data[0]["activeUsers"] !== undefined
-            ? "activeUsers"
-            : "totalUsers";
-        let values = transformers.findProportionsOfMetric(d.data, (list) =>
-          list.map((x) => x[usersKey]),
-        );
-        values = values.filter((c) => !isPartOfUnitedStates(c.country));
-        return transformers.consolidateValuesAfterListLength({
-          values,
-          maxItems: 15,
-          labelKey: "country",
-        });
-      },
-      "country",
-    );
+    setCountryData(data.data || []);
   }
 
   async function filterChangeHandler(fileName) {
@@ -234,30 +121,14 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
               filters={reportFilters}
               defaultFilterValue={reportFilters[0][1] || ""}
               onChange={filterChangeHandler}
-              name={"cities chart time filter"}
+              name={"countries chart time filter"}
               className="maxw-full text--overflow-ellipsis"
             />
           </div>
         </div>
       </div>
-      <figure id="chart_us" ref={countriesRef}>
-        <div className="data chart__bar-chart text--capitalize margin-top-2"></div>
-      </figure>
-
-      <figure
-        id="chart_us_and_territories"
-        className="hide chart__bar-chart__nested grid-col-12"
-        ref={usTerritoriesRef}
-      >
-        <div className="data chart__bar-chart text--capitalize"></div>
-      </figure>
-
-      <figure
-        id="chart_countries"
-        className="hide chart__bar-chart__nested grid-col-12"
-        ref={internationalVisitsRef}
-      >
-        <div className="data chart__bar-chart text--capitalize"></div>
+      <figure id="chart_countries_map" className="margin-top-2">
+        <WorldMapVisualization data={countryData} />
       </figure>
     </div>
   );
