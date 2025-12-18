@@ -13,6 +13,10 @@ const config = {
   setupFilesAfterEnv: ["./jest_setup.js"],
   testEnvironment: "jest-environment-jsdom",
   transformIgnorePatterns: [],
+  moduleNameMapper: {
+    "^d3-7$": "<rootDir>/__mocks__/d3-7.js",
+    "^topojson-client$": "<rootDir>/__mocks__/topojson-client.js",
+  },
 };
 
 module.exports = config;

@@ -1,19 +1,18 @@
 import React, { useRef, useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import d3 from "d3";
+import * as d3 from "d3-7";
+import * as topojson from "topojson-client";
 
-import ChartBuilder from "../../lib/chart_helpers/chart_builder";
 import DataLoader from "../../lib/data_loader";
-import nestCharts from "../../lib/chart_helpers/nest_charts";
-import transformers from "../../lib/chart_helpers/transformers";
-import { isPartOfUnitedStates } from "../../lib/territories";
 import Tooltip from "../tooltip/Tooltip";
 import FilterSelect from "../select/FilterSelect";
+import countriesTopology from "../../lib/map_data/countries-110m.json";
+import { getTopoJSONCountryName } from "../../lib/country_name_mapping";
 
 /**
  * Retrieves the realtime top countries report from the passed data URL and
- * creates a visualization for the count of users visiting sites for the current
- * agency from each country.
+ * creates a choropleth map visualization for the count of users visiting sites
+ * for the current agency from each country. Darker colors indicate more visitors.
  *
  * @param {object} props the properties for the component
  * @param {string} props.dataHrefBase the URL of the base location of the data
@@ -37,33 +36,45 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
   const [currentFilter, setCurrentFilter] = useState(reportFilters[0]);
   const [refreshInterval, setRefreshInterval] = useState(null);
   const [isRealtime, setIsRealtime] = useState(true);
-  const countriesRef = useRef(null);
-  const usTerritoriesRef = useRef(null);
-  const internationalVisitsRef = useRef(null);
+  const [countryData, setCountryData] = useState({});
+  const [hoveredCountry, setHoveredCountry] = useState(null);
+  const mapRef = useRef(null);
+  const svgRef = useRef(null);
 
   useEffect(() => {
     const initChart = async () => {
       if (currentFilter) {
-        await loadDataAndBuildCharts();
+        await loadData();
 
         if (refreshInterval) {
           clearInterval(refreshInterval);
         }
 
         if (isRealtime) {
-          // Refresh data every interval.
           setRefreshInterval(
             setInterval(() => {
-              loadDataAndBuildCharts();
+              loadData();
             }, refreshSeconds * 1000),
           );
         }
       }
     };
     initChart().catch(console.error);
+
+    return () => {
+      if (refreshInterval) {
+        clearInterval(refreshInterval);
+      }
+    };
   }, [currentFilter, isRealtime]);
 
-  async function loadDataAndBuildCharts() {
+  useEffect(() => {
+    if (mapRef.current && Object.keys(countryData).length >= 0) {
+      renderMap();
+    }
+  }, [countryData]);
+
+  async function loadData() {
     let data;
 
     try {
@@ -73,122 +84,160 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
     } catch (e) {
       data = { data: [], totals: {} };
     }
-    await buildCountriesChartForData(data);
-    await buildUSChartForData(data);
-    await buildInternationalChartForData(data);
 
-    // nest the US and territories chart inside the "US"
-    // chart once they're both rendered
-    await d3
-      .select(countriesRef.current)
-      .call(
-        nestCharts,
-        "United States &amp; Territories",
-        d3.select(usTerritoriesRef.current),
-      );
-
-    // nest the international countries chart inside the "International"
-    // chart once they're both rendered
-    await d3
-      .select(countriesRef.current)
-      .call(
-        nestCharts,
-        "International",
-        d3.select(internationalVisitsRef.current),
-      );
-  }
-
-  async function buildCountriesChartForData(data) {
-    if (!data) return;
-
-    // Create countries chart
-    const chartBuilder = new ChartBuilder();
-    await chartBuilder.buildBarChart(countriesRef.current, data, (d) => {
+    const countryVisitors = {};
+    if (data && data.data) {
       const usersKey =
-        d.data[0] && d.data[0]["activeUsers"] !== undefined
+        data.data[0] && data.data[0]["activeUsers"] !== undefined
           ? "activeUsers"
           : "totalUsers";
-      let totalVisits = 0;
-      let USVisits = 0;
-      // Sort items by users descending.
-      d.data.sort((a, b) => {
-        return b[usersKey] - a[usersKey];
+
+      data.data.forEach((item) => {
+        const country = item.country || "Unknown";
+        const visitors = parseInt(item[usersKey], 10) || 0;
+        countryVisitors[country] = visitors;
       });
-      d.data.forEach((c) => {
-        totalVisits += parseInt(c[usersKey], 10);
-        if (!c.country) {
-          c.country = "Unknown";
-        }
-        if (isPartOfUnitedStates(c.country)) {
-          USVisits += parseInt(c[usersKey], 10);
-        }
-      });
-      const international = totalVisits - USVisits;
-      const data = {};
-      if (USVisits) {
-        data["United States &amp; Territories"] = USVisits;
-      }
-      if (international) {
-        data["International"] = international;
-      }
-      return transformers.findProportionsOfMetricFromValue(
-        transformers.listify(data),
-      );
-    });
+    }
+    setCountryData(countryVisitors);
   }
 
-  async function buildUSChartForData(data) {
-    if (!data) return;
+  function renderMap() {
+    const container = mapRef.current;
+    if (!container) return;
 
-    // Create us and territories breakdown chart
-    const chartBuilder = new ChartBuilder();
-    await chartBuilder.buildBarChartWithLabel(
-      usTerritoriesRef.current,
-      data,
-      (d) => {
-        const usersKey =
-          d.data[0] && d.data[0]["activeUsers"] !== undefined
-            ? "activeUsers"
-            : "totalUsers";
-        let values = transformers.findProportionsOfMetric(d.data, (list) =>
-          list.map((x) => x[usersKey]),
-        );
-        values = values.filter((c) => isPartOfUnitedStates(c.country));
-        return transformers.consolidateValuesAfterListLength({
-          values,
-          maxItems: 3,
-          labelKey: "country",
-        });
-      },
-      "country",
+    d3.select(container).selectAll("*").remove();
+
+    const width = container.clientWidth || 400;
+    const height = Math.min(width * 0.6, 300);
+
+    const svg = d3
+      .select(container)
+      .append("svg")
+      .attr("width", width)
+      .attr("height", height)
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("preserveAspectRatio", "xMidYMid meet")
+      .attr("role", "img")
+      .attr("aria-label", "World map showing visitor distribution by country");
+
+    svgRef.current = svg;
+
+    const projection = d3
+      .geoNaturalEarth1()
+      .scale(width / 5.5)
+      .translate([width / 2, height / 2]);
+
+    const pathGenerator = d3.geoPath().projection(projection);
+
+    const countries = topojson.feature(
+      countriesTopology,
+      countriesTopology.objects.countries,
     );
-  }
 
-  async function buildInternationalChartForData(data) {
-    if (!data) return;
+    const visitors = Object.values(countryData);
+    const maxVisitors = Math.max(...visitors, 1);
 
-    // Create international breakdown chart
-    const chartBuilder = new ChartBuilder();
-    await chartBuilder.buildBarChartWithLabel(
-      internationalVisitsRef.current,
-      data,
-      (d) => {
-        const usersKey =
-          d.data[0] && d.data[0]["activeUsers"] !== undefined
-            ? "activeUsers"
-            : "totalUsers";
-        let values = transformers.findProportionsOfMetric(d.data, (list) =>
-          list.map((x) => x[usersKey]),
-        );
-        values = values.filter((c) => !isPartOfUnitedStates(c.country));
-        return transformers.consolidateValuesAfterListLength({
-          values,
-          maxItems: 15,
-          labelKey: "country",
-        });
-      },
-      "country",
-    );
+    const colorScale = d3
+      .scaleSequential(d3.interpolateBlues)
+      .domain([0, Math.log(maxVisitors + 1)]);
+
+    const getVisitorCount = (countryName) => {
+      for (const [analyticsName, count] of Object.entries(countryData)) {
+        const mappedName = getTopoJSONCountryName(analyticsName);
+        if (
+          mappedName === countryName ||
+          analyticsName === countryName ||
+          analyticsName.toLowerCase() === countryName.toLowerCase()
+        ) {
+          return count;
+        }
+      }
+      return 0;
+    };
+
+    svg
+      .selectAll("path")
+      .data(countries.features)
+      .enter()
+      .append("path")
+      .attr("d", pathGenerator)
+      .attr("class", "country-path")
+      .attr("fill", (d) => {
+        const countryName = d.properties.name;
+        const visitors = getVisitorCount(countryName);
+        if (visitors > 0) {
+          return colorScale(Math.log(visitors + 1));
+        }
+        return "#e0e0e0";
+      })
+      .attr("stroke", "#fff")
+      .attr("stroke-width", 0.5)
+      .style("cursor", "pointer")
+      .on("mouseenter", function (event, d) {
+        const countryName = d.properties.name;
+        const visitors = getVisitorCount(countryName);
+        d3.select(this).attr("stroke", "#333").attr("stroke-width", 1.5);
+        setHoveredCountry({ name: countryName, visitors });
+      })
+      .on("mouseleave", function () {
+        d3.select(this).attr("stroke", "#fff").attr("stroke-width", 0.5);
+        setHoveredCountry(null);
+      });
+
+    const legendWidth = Math.min(150, width * 0.4);
+    const legendHeight = 10;
+    const legendX = width - legendWidth - 10;
+    const legendY = height - 25;
+
+    const legendScale = d3
+      .scaleLinear()
+      .domain([0, maxVisitors])
+      .range([0, legendWidth]);
+
+    const legendAxis = d3
+      .axisBottom(legendScale)
+      .ticks(3)
+      .tickFormat(d3.format(".0s"));
+
+    const defs = svg.append("defs");
+    const linearGradient = defs
+      .append("linearGradient")
+      .attr("id", "legend-gradient");
+
+    linearGradient
+      .selectAll("stop")
+      .data([
+        { offset: "0%", color: colorScale(0) },
+        { offset: "50%", color: colorScale(Math.log(maxVisitors + 1) / 2) },
+        { offset: "100%", color: colorScale(Math.log(maxVisitors + 1)) },
+      ])
+      .enter()
+      .append("stop")
+      .attr("offset", (d) => d.offset)
+      .attr("stop-color", (d) => d.color);
+
+    svg
+      .append("rect")
+      .attr("x", legendX)
+      .attr("y", legendY)
+      .attr("width", legendWidth)
+      .attr("height", legendHeight)
+      .style("fill", "url(#legend-gradient)");
+
+    svg
+      .append("g")
+      .attr("transform", `translate(${legendX}, ${legendY + legendHeight})`)
+      .call(legendAxis)
+      .selectAll("text")
+      .style("font-size", "8px");
+
+    svg
+      .append("text")
+      .attr("x", legendX)
+      .attr("y", legendY - 3)
+      .style("font-size", "9px")
+      .style("fill", "#333")
+      .text("Visitors");
   }
 
   async function filterChangeHandler(fileName) {
@@ -234,30 +283,39 @@ function TopCountries({ dataHrefBase, refreshSeconds }) {
               filters={reportFilters}
               defaultFilterValue={reportFilters[0][1] || ""}
               onChange={filterChangeHandler}
-              name={"cities chart time filter"}
+              name={"countries chart time filter"}
               className="maxw-full text--overflow-ellipsis"
             />
           </div>
         </div>
       </div>
-      <figure id="chart_us" ref={countriesRef}>
-        <div className="data chart__bar-chart text--capitalize margin-top-2"></div>
-      </figure>
-
-      <figure
-        id="chart_us_and_territories"
-        className="hide chart__bar-chart__nested grid-col-12"
-        ref={usTerritoriesRef}
-      >
-        <div className="data chart__bar-chart text--capitalize"></div>
-      </figure>
-
-      <figure
-        id="chart_countries"
-        className="hide chart__bar-chart__nested grid-col-12"
-        ref={internationalVisitsRef}
-      >
-        <div className="data chart__bar-chart text--capitalize"></div>
+      <figure id="chart_countries_map" className="margin-top-2">
+        <div
+          ref={mapRef}
+          className="choropleth-map"
+          style={{ width: "100%", minHeight: "200px", position: "relative" }}
+        ></div>
+        {hoveredCountry && (
+          <div
+            className="map-tooltip"
+            style={{
+              position: "absolute",
+              background: "rgba(0, 0, 0, 0.8)",
+              color: "white",
+              padding: "8px 12px",
+              borderRadius: "4px",
+              fontSize: "12px",
+              pointerEvents: "none",
+              zIndex: 1000,
+              top: "10px",
+              left: "10px",
+            }}
+          >
+            <strong>{hoveredCountry.name}</strong>
+            <br />
+            {hoveredCountry.visitors.toLocaleString()} visitors
+          </div>
+        )}
       </figure>
     </div>
   );

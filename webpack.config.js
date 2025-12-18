@@ -23,6 +23,10 @@ module.exports = {
           ],
         },
       },
+      {
+        test: /\.json$/,
+        type: "json",
+      },
     ],
   },
   plugins: [],

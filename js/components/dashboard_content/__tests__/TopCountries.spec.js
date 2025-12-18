@@ -48,14 +48,11 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
-      it("renders a component with data loaded", async () => {
+      it("renders a choropleth map component with data loaded", async () => {
         expect(component.asFragment()).toMatchSnapshot();
       });
     });
@@ -73,14 +70,11 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
-      it("renders a component with data loaded", async () => {
+      it("renders a choropleth map component with data loaded", async () => {
         expect(component.asFragment()).toMatchSnapshot();
       });
     });
@@ -98,14 +92,11 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
-      it("renders a component with data loaded", async () => {
+      it("renders a choropleth map component with data loaded", async () => {
         expect(component.asFragment()).toMatchSnapshot();
       });
     });
@@ -123,14 +114,11 @@ describe("TopCountries", () => {
             refreshSeconds={30}
           />,
         );
-        await waitFor(() => screen.getByText(data.data[0].country));
-        await waitFor(() => screen.getByText("International"));
-        // Wait for barchart transition animation to complete (200 ms, set in
-        // js/lib/chart_helpers/barchart.js)
+        await waitFor(() => screen.getByText("Countries"));
         await delay(500);
       });
 
-      it("renders a component with data loaded", async () => {
+      it("renders a choropleth map component with data loaded", async () => {
         expect(component.asFragment()).toMatchSnapshot();
       });
     });
@@ -153,7 +141,7 @@ describe("TopCountries", () => {
       await delay(500);
     });
 
-    it("renders a component in error state", () => {
+    it("renders a choropleth map component in error state", () => {
       expect(component.asFragment()).toMatchSnapshot();
     });
   });
