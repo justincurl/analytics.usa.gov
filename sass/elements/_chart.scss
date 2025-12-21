@@ -184,3 +184,48 @@
   background-color: colors.$light-gray;
   border-radius: units(0.5);
 }
+
+// City Map Bubble Styles
+.city-map-container {
+  position: relative;
+  width: 100%;
+}
+
+.city-map-svg-container {
+  width: 100%;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.city-map-svg {
+  .city-bubble {
+    cursor: pointer;
+    transition:
+      fill-opacity 0.2s ease,
+      stroke-width 0.2s ease;
+
+    &:hover {
+      fill-opacity: 0.9 !important;
+      stroke-width: 2 !important;
+    }
+  }
+
+  .countries path {
+    pointer-events: none;
+  }
+}
+
+.city-map-loading,
+.city-map-error,
+.city-map-no-data {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: colors.$light-gray;
+  border-radius: units(0.5);
+}

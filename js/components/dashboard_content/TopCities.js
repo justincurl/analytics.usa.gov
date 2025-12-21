@@ -4,7 +4,7 @@ import PropTypes from "prop-types";
 import DataLoader from "../../lib/data_loader";
 import Tooltip from "../tooltip/Tooltip";
 import FilterSelect from "../select/FilterSelect";
-import ConsolidatedBarChart from "../chart/ConsolidatedBarChart";
+import CityMapVisualization from "../data_visualization/CityMapVisualization";
 
 /**
  * Retrieves the realtime top cities report from the passed data URL and
@@ -120,15 +120,7 @@ function TopCities({ dataHrefBase, refreshSeconds }) {
           </div>
         </div>
       </div>
-      {data && (
-        <div className="text--capitalize">
-          <ConsolidatedBarChart
-            data={data}
-            chartDataKey={"city"}
-            maxItems={11}
-          />
-        </div>
-      )}
+      {data && data.data && <CityMapVisualization data={data.data} />}
     </>
   );
 }
