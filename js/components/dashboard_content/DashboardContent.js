@@ -14,9 +14,8 @@ import CardContent from "../card/CardContent";
 import CardGroup from "../card/CardGroup";
 import RealtimeMetricCount from "../data_visualization/RealtimeMetricCount";
 import RealtimeEventCount from "../data_visualization/RealtimeEventCount";
-import TopCities from "./TopCities";
-import TopCountries from "./TopCountries";
-import TopLanguages from "./TopLanguages";
+import CountriesMap from "./CountriesMap";
+import CitiesMap from "./CitiesMap";
 import Accordion from "../accordion/Accordion";
 import AccordionHeader from "../accordion/AccordionHeader";
 import AccordionContent from "../accordion/AccordionContent";
@@ -168,12 +167,12 @@ function DashboardContent({ dataURL, dataPrefix, agency }) {
                     type="button"
                     className="usa-accordion__button white bg-palette-color-2"
                     aria-expanded="true"
-                    aria-controls="user-locations-languages-group"
+                    aria-controls="user-locations-group"
                   >
-                    User Locations and Languages
+                    User Locations
                     <Tooltip
                       position="top"
-                      content="Top cities and countries from which user activity originated, and top language settings in user browsers. Location data may be affected by a user's VPN usage."
+                      content="Geographic distribution of user activity by country and city. Location data may be affected by a user's VPN usage."
                     >
                       <svg
                         className="usa-icon margin-bottom-neg-05 margin-left-05"
@@ -187,29 +186,24 @@ function DashboardContent({ dataURL, dataPrefix, agency }) {
                   </button>
                 </AccordionHeader>
                 <AccordionContent
-                  id="user-locations-languages-group"
+                  id="user-locations-group"
                   className="bg-light-gray padding-2"
                 >
                   <CardGroup className="grid-row tablet:grid-gap-2 card:padding-x-1 tablet:padding-x-0">
-                    <Card className="card:grid-col-12 tablet:grid-col-6 desktop:grid-col-4 card:padding-bottom-2 desktop:padding-bottom-0">
+                    <Card className="card:grid-col-12 tablet:grid-col-6 card:padding-bottom-2 tablet:padding-bottom-0">
                       <CardContent className="padding-105 margin-0 border-0 height-auto">
-                        <TopCities
+                        <CountriesMap
                           dataHrefBase={dataHrefBase}
                           refreshSeconds={Config.realtimeDataRefreshSeconds}
                         />
                       </CardContent>
                     </Card>
-                    <Card className="card:grid-col-12 tablet:grid-col-6 desktop:grid-col-4 card:padding-bottom-2 desktop:padding-bottom-0">
+                    <Card className="card:grid-col-12 tablet:grid-col-6">
                       <CardContent className="padding-105 margin-0 border-0 height-auto">
-                        <TopCountries
+                        <CitiesMap
                           dataHrefBase={dataHrefBase}
                           refreshSeconds={Config.realtimeDataRefreshSeconds}
                         />
-                      </CardContent>
-                    </Card>
-                    <Card className="card:grid-col-12 tablet:grid-col-6 desktop:grid-col-4">
-                      <CardContent className="padding-105 margin-0 border-0 height-auto">
-                        <TopLanguages dataHrefBase={dataHrefBase} />
                       </CardContent>
                     </Card>
                   </CardGroup>
