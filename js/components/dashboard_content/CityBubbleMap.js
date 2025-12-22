@@ -259,7 +259,7 @@ function CityBubbleMap({ dataHrefBase, refreshSeconds }) {
 
     const maxUsers = d3.max(cityData, (d) => d.users) || 1;
 
-    const radiusScale = d3.scaleSqrt().domain([0, maxUsers]).range([2, 30]);
+    const radiusScale = d3.scaleSqrt().domain([0, maxUsers]).range([2, 20]);
 
     const tooltip = d3
       .select(mapRef.current)
@@ -309,42 +309,46 @@ function CityBubbleMap({ dataHrefBase, refreshSeconds }) {
         tooltip.style("visibility", "hidden");
       });
 
-    const legendData = [1000, 10000, 50000];
-    const legendX = width - 100;
-    const legendY = height - 100;
+    if (cityData.length > 0) {
+      const legendData = [1000, 10000, 50000].filter((d) => d <= maxUsers * 2);
+      if (legendData.length > 0) {
+        const legendX = width - 100;
+        const legendY = height - 100;
 
-    const legend = svg
-      .append("g")
-      .attr("class", "legend")
-      .attr("transform", `translate(${legendX}, ${legendY})`);
+        const legend = svg
+          .append("g")
+          .attr("class", "legend")
+          .attr("transform", `translate(${legendX}, ${legendY})`);
 
-    legend
-      .selectAll("circle")
-      .data(legendData)
-      .join("circle")
-      .attr("cx", 0)
-      .attr("cy", (d) => -radiusScale(d))
-      .attr("r", (d) => radiusScale(d))
-      .attr("fill", "none")
-      .attr("stroke", "#08306b")
-      .attr("stroke-width", 1);
+        legend
+          .selectAll("circle")
+          .data(legendData)
+          .join("circle")
+          .attr("cx", 0)
+          .attr("cy", (d) => -radiusScale(d))
+          .attr("r", (d) => radiusScale(d))
+          .attr("fill", "none")
+          .attr("stroke", "#08306b")
+          .attr("stroke-width", 1);
 
-    legend
-      .selectAll("text")
-      .data(legendData)
-      .join("text")
-      .attr("x", 35)
-      .attr("y", (d) => -2 * radiusScale(d) + 4)
-      .attr("font-size", "10px")
-      .text((d) => d3.format("~s")(d));
+        legend
+          .selectAll("text")
+          .data(legendData)
+          .join("text")
+          .attr("x", 35)
+          .attr("y", (d) => -2 * radiusScale(d) + 4)
+          .attr("font-size", "10px")
+          .text((d) => d3.format("~s")(d));
 
-    legend
-      .append("text")
-      .attr("x", 0)
-      .attr("y", 20)
-      .attr("text-anchor", "middle")
-      .attr("font-size", "10px")
-      .text("Users");
+        legend
+          .append("text")
+          .attr("x", 0)
+          .attr("y", 20)
+          .attr("text-anchor", "middle")
+          .attr("font-size", "10px")
+          .text("Users");
+      }
+    }
   }
 
   async function filterChangeHandler(fileName) {
